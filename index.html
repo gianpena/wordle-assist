@@ -6,26 +6,33 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Wordle Assist</title>
   <style>
-    body {
+    * {
         font-family: 'Libre Franklin', sans-serif;
+    }
+    
+    body {
         margin: 0;
         padding-top: 32px;
-        min-height: 100vh;
+        gap: 10vw;
+        justify-content: center;
+    }
+
+    .grid {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 5px;
+    }
+
+    .vertical {
         display: flex;
         flex-direction: column;
+    }
+    .horizontal {
+        display: flex;
+        flex-direction: row;
+    }
+    .centered {
         align-items: center;
-        gap: 16px;
-    }
-
-    #word-area {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-    }
-
-    #word-area > div {
-        display: flex;
-        gap: 4px;
     }
 
     .empty {
@@ -70,165 +77,215 @@
         cursor: pointer;
         user-select: none;
     }
+
+    #input-area {
+        gap: 16px;
+    }
+    #keyboard .horizontal > div {
+        background: #787c7e;
+        color: white;
+        border-radius: 4px;
+        height: 48px;
+        width: 36px;
+        gap: 12px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        user-select: none;
+    }
+    #keyboard > .horizontal {
+        gap: 3px;
+    }
+    #keyboard {
+        gap: 4px;
+    }
+
+    @media (max-width: 768px) {
+        body.horizontal {
+            flex-direction: column;
+            align-items: center;
+        }
+    }
   </style>
 </head>
-<body>
+<body class="horizontal">
 
-    <div id="word-area">
-        <div>
-            <div id="letter-0"></div>
-            <div id="letter-1"></div>
-            <div id="letter-2"></div>
-            <div id="letter-3"></div>
-            <div id="letter-4"></div>
-        </div>
-        <div>
-            <div id="letter-5"></div>
-            <div id="letter-6"></div>
-            <div id="letter-7"></div>
-            <div id="letter-8"></div>
-            <div id="letter-9"></div>
-        </div>
-        <div>
-            <div id="letter-10"></div>
-            <div id="letter-11"></div>
-            <div id="letter-12"></div>
-            <div id="letter-13"></div>
-            <div id="letter-14"></div>
-        </div>
-        <div>
-            <div id="letter-15"></div>
-            <div id="letter-16"></div>
-            <div id="letter-17"></div>
-            <div id="letter-18"></div>
-            <div id="letter-19"></div>
-        </div>
-        <div>
-            <div id="letter-20"></div>
-            <div id="letter-21"></div>
-            <div id="letter-22"></div>
-            <div id="letter-23"></div>
-            <div id="letter-24"></div>
-        </div>
-        <div>
-            <div id="letter-25"></div>
-            <div id="letter-26"></div>
-            <div id="letter-27"></div>
-            <div id="letter-28"></div>
-            <div id="letter-29"></div>
-        </div>
+    <div id="input-area" class="vertical centered">
+        <div id="board" class="grid"></div>
+        <button id="submit" class="submit">
+            SUBMIT
 
-        <script>
-            let colorMap = {
-                0: 'gray',
-                1: 'green',
-                2: 'yellow',
-                'gray': 0,
-                'green': 1,
-                'yellow': 2
-            };
+            <script>
+                document.getElementById("submit").addEventListener("click", async () => {
+                    const state = {};
+                    for(let i=0; i<30; ++i) {
+                        const cell = document.getElementById(i.toString());
+                        if(cell.className === "empty") break;
+                        state[`letter-${i}`] = {
+                            value: cell.textContent,
+                            status: cell.className
+                        };
+                    }
 
-            for(let i=0;i<30;++i){
-                const letter = document.getElementById(`letter-${i}`);
-                const tile = document.createElement('div');
-                tile.className = 'empty';
-                letter.appendChild(tile);
-                
-                tile.addEventListener('click', event => {
-                    if(tile.className == 'empty') return;
+                    const response = await fetch("/solve", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(state)
+                    });
+                    const candidates = await response.json();
 
-                    let nextColor = colorMap[(colorMap[tile.className] + 1) % 3];
-                    tile.className = nextColor;
+                    document.getElementById("answer-area")?.remove();
+                    const answerArea = document.createElement("div");
+                    answerArea.id = "answer-area";
+                    answerArea.className = "vertical centered";
+                    for(const word of candidates) {
+                        const el = document.createElement("div");
+                        el.textContent = word;
+                        answerArea.appendChild(el);
+                    }
+                    document.body.appendChild(answerArea);
                 });
-            }
-
-            const state = {
-                current_index: 0
-            };
-            
-            // normal letters
-            document.addEventListener('keydown', event => {
-                if(state.current_index >= 30) return;
-                if(event.key.length != 1) return;
-                const key = event.key.toUpperCase();
-                const isLetter = key >= 'A' && key <= 'Z';
-                if(!isLetter) return;
-
-                const letter = document.getElementById(`letter-${state.current_index}`).lastElementChild;
-                letter.textContent = key;
-                letter.className = 'gray';
-                state.current_index++;
-            });
-
-            // backspace
-            document.addEventListener('keydown', event => {
-                if(state.current_index <= 0) return;
-                const key = event.key;
-                if(key != 'Backspace') return;
-                state.current_index--;
-                const letter = document.getElementById(`letter-${state.current_index}`).lastElementChild;
-                letter.textContent = '';
-                letter.className = 'empty';
-            });
-        </script>
+            </script>
+        </button>
+        <div id="keyboard" class="vertical centered">
+            <div class="horizontal">
+                <div id="Q">Q</div>
+                <div id="W">W</div>
+                <div id="E">E</div>
+                <div id="R">R</div>
+                <div id="T">T</div>
+                <div id="Y">Y</div>
+                <div id="U">U</div>
+                <div id="I">I</div>
+                <div id="O">O</div>
+                <div id="P">P</div>
+            </div>
+            <div class="horizontal">
+                <div id="A">A</div>
+                <div id="S">S</div>
+                <div id="D">D</div>
+                <div id="F">F</div>
+                <div id="G">G</div>
+                <div id="H">H</div>
+                <div id="J">J</div>
+                <div id="K">K</div>
+                <div id="L">L</div>
+            </div>
+            <div class="horizontal">
+                <div id="Z">Z</div>
+                <div id="X">X</div>
+                <div id="C">C</div>
+                <div id="V">V</div>
+                <div id="B">B</div>
+                <div id="N">N</div>
+                <div id="M">M</div>
+                <div id="BACKSPACE">⌫</div>
+            </div>
+        </div>
     </div>
 
-    <button class="submit" id="submit-btn">
-        SUBMIT
-    </button>
+    <!-- answer area will be appended here -->
+    <!-- <div id="answer-area" class="vertical centered">
+        <div>something</div>
+        <div>more something</div>
+    </div> -->
 
-    <div id="remaining-words"></div>
-    
+
     <script>
-        const btn = document.getElementById('submit-btn');
-        const remaining = document.getElementById('remaining-words');
+        const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        const word_board = document.getElementById("board");
+        let current_index = 0;
+        for(let i=0; i<30; ++i) {
+            const cell = document.createElement("div");
+            cell.id = i.toString();
+            cell.className = "empty";
 
-        function submitState() {
-            let i=0;
-            const wordleState = {}
-            for(; i < 30 && document.getElementById(`letter-${i}`).lastElementChild.className != 'empty'; ++i){
-                const letter = document.getElementById(`letter-${i}`).lastElementChild
-                wordleState[`letter-${i}`] = {
-                    value: letter.textContent,
-                    status: letter.className
-                };
-            }
+            cell.addEventListener("pointerdown", (event) => {
+                const el = event.target;
+                if(el.className.indexOf("empty") >= 0) return;
+                event.preventDefault();
 
-            if(i % 5 != 0) {
-                remaining.textContent = 'Please ensure each word is filled out completely.';
+                switch(el.className) {
+                    case "gray":
+                        el.className = "yellow";
+                        break;
+                    case "yellow":
+                        el.className = "green";
+                        break;
+                    case "green":
+                        el.className = "gray";
+                        break;
+                    default:
+                        break;
+                }
+
+            });
+
+            word_board.appendChild(cell);
+        }
+
+        // handle normal key presses
+        document.addEventListener("keydown", (event) => {
+            const key = event.key.toUpperCase();
+            if(ALPHABET.indexOf(key) === -1) return;
+
+            let i = current_index;
+            if(i >= 30) return;
+            const cell = document.getElementById(i.toString());
+            cell.textContent = key;
+            cell.className = "gray";
+            current_index++;
+            
+        });
+
+        // handle backspace
+        document.addEventListener("keydown", (event) => {
+            const key = event.key.toLowerCase();
+            if(key !== "backspace") return;
+
+            event.preventDefault();
+            let i = current_index;
+            if(i <= 0) return;
+            i--;
+
+            const cell = document.getElementById(i.toString());
+            cell.textContent = "";
+            cell.className = "empty";
+            current_index--;
+
+        });
+
+        // handle enter
+        document.addEventListener("keydown", (event) => {
+            const key = event.key.toLowerCase();
+            if(key !== "enter") return;
+
+            event.preventDefault();
+            document.getElementById("submit").click();
+        });
+
+        // handle on-screen keyboard inputs
+        document.getElementById("keyboard").addEventListener("pointerdown", (event) => {
+            const el = event.target;
+            const id = el.id;
+            if(!id) return;
+
+            if(ALPHABET.indexOf(id) >= 0) {
+                document.dispatchEvent(new KeyboardEvent("keydown", {
+                    key: id,
+                }));
                 return;
             }
 
-            fetch('/solve', {
-                method: 'POST',
-                body: JSON.stringify(wordleState),
-                headers: {'Content-Type': 'application/json'}
-            }).then(res => res.json())
-            .then(json => {
-                if(json.length === 0) {
-                    remaining.textContent = 'No words found. You probably got here by entering an illegal wordle state. Please make sure your configuration makes sense before submitting!';
-                    return;
-                }
+            if(id === "BACKSPACE") {
+                document.dispatchEvent(new KeyboardEvent("keydown", {
+                    key: "Backspace"
+                }));
+                return;
+            }
 
-                console.log('Words found:', json);
-                remaining.replaceChildren();
-                for(const word of json) {
-                    const wordElement = document.createElement('div');
-                    wordElement.textContent = word;
-                    remaining.appendChild(wordElement);
-                }
-            }).catch(e => {
-                remaining.textContent = `Something went wrong: ${e}`;
-            });
-
-        }
-
-        btn.onclick = submitState;
-        document.addEventListener('keydown', () => {
-            if(event.key != 'Enter') return;
-
-            submitState();
         });
+
     </script>
     
 </body>
