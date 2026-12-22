@@ -80,10 +80,6 @@
 
     #input-area {
         gap: 16px;
-        background-color: lightgreen;
-    }
-    #answer-area {
-        background-color: lightcoral;
     }
     #keyboard .horizontal > div {
         background: #787c7e;
@@ -111,6 +107,38 @@
         <div id="board" class="grid"></div>
         <button id="submit" class="submit">
             SUBMIT
+
+            <script>
+                document.getElementById("submit").addEventListener("click", async () => {
+                    const state = {};
+                    for(let i=0; i<30; ++i) {
+                        const cell = document.getElementById(i.toString());
+                        if(cell.className === "empty") break;
+                        state[`letter-${i}`] = {
+                            value: cell.textContent,
+                            status: cell.className
+                        };
+                    }
+
+                    const response = await fetch("/solve", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(state)
+                    });
+                    const candidates = await response.json();
+
+                    document.getElementById("answer-area")?.remove();
+                    const answerArea = document.createElement("div");
+                    answerArea.id = "answer-area";
+                    answerArea.className = "vertical centered";
+                    for(const word of candidates) {
+                        const el = document.createElement("div");
+                        el.textContent = word;
+                        answerArea.appendChild(el);
+                    }
+                    document.body.appendChild(answerArea);
+                });
+            </script>
         </button>
         <div id="keyboard" class="vertical centered">
             <div class="horizontal">
